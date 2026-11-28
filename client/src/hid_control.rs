@@ -125,23 +125,36 @@ impl HIDControl {
         (0, 0)
     }
 
-    /// Move mouse to absolute position
-    /// Command format: "M,{dx},{dy}\n"
-    pub fn move_to_absolute(&self, target_x: i32, target_y: i32) -> Result<(), Box<dyn std::error::Error>> {
-        let (current_x, current_y) = Self::get_current_position();
-        
-        let dx = target_x - current_x;
-        let dy = target_y - current_y;
-        
-        if dx == 0 && dy == 0 {
-            return Ok(());
+    /// Get screen resolution
+    #[cfg(windows)]
+    fn get_screen_resolution() -> (i32, i32) {
+        use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_CXSCREEN, SM_CYSCREEN};
+        unsafe {
+            (GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN))
         }
+    }
+
+    #[cfg(not(windows))]
+    fn get_screen_resolution() -> (i32, i32) {
+        (1920, 1080)
+    }
+
+    /// Move mouse to absolute screen position
+    /// Maps pixel coordinates to HID absolute range (0-32767) and sends to device
+    /// Command format: "M,{abs_x},{abs_y}\n"
+    pub fn move_to_absolute(&self, target_x: i32, target_y: i32) -> Result<(), Box<dyn std::error::Error>> {
+        let (screen_w, screen_h) = Self::get_screen_resolution();
         
-        let command = format!("M,{},{}\n", dx, dy);
-        self.send_command(&command)?;
+        // Map screen pixels to HID absolute range (0-32767)
+        let abs_x = ((target_x as f64 / screen_w as f64) * 32767.0) as i32;
+        let abs_y = ((target_y as f64 / screen_h as f64) * 32767.0) as i32;
         
-        // No delay - instant teleport
-        Ok(())
+        // Clamp to valid range
+        let abs_x = abs_x.clamp(0, 32767);
+        let abs_y = abs_y.clamp(0, 32767);
+        
+        let command = format!("M,{},{}\n", abs_x, abs_y);
+        self.send_command(&command)
     }
 
     /// Click mouse button at current position

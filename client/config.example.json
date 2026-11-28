@@ -1,0 +1,4 @@
+{
+  "server_url": "ws://localhost:8765",
+  "temp_key": "YOUR_TEMP_KEY_FROM_DISCORD_AUTH_COMMAND"
+}
